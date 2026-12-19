@@ -441,6 +441,23 @@
         .promo-form .pf-check { display: flex; gap: 8px; align-items: center; font-size: .95rem; }
         .promo-form small { color: var(--text-muted); }
         @media (max-width: 600px) { .pf-row { flex-direction: column; gap: 0; } }
+        /* ===== Publication automatique ===== */
+        .gh-box { border: 1px solid #e6dfc4; background: #fffdf5; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+        .gh-box h4 { color: var(--primary); margin-bottom: 6px; }
+        .gh-box summary { cursor: pointer; font-weight: 700; color: var(--primary); }
+        .gh-lead { font-size: .86rem; margin-bottom: 8px; }
+        .gh-warn { font-size: .78rem; color: var(--text-muted); margin-top: 8px; }
+        .gh-box .pf-g { margin: 10px 0; }
+        .gh-box label { display: block; font-weight: 700; font-size: .85rem; margin-bottom: 4px; }
+        .gh-box input[type=text], .gh-box input[type=password] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font: inherit; background: #fff; }
+        .gh-box .pf-check { display: flex; gap: 8px; align-items: center; }
+        .gh-box small { color: var(--text-muted); }
+        .gh-state, .gh-status { font-size: .86rem; font-weight: 600; padding: 8px 12px; border-radius: 10px; background: #f3f3f3; margin: 6px 0 10px; }
+        .gh-status { margin: 0 0 12px; }
+        .gh-state:empty { display: none; }
+        .gh-state.ok, .gh-status.ok { background: #e6f6ec; color: #0d5a2c; }
+        .gh-state.warn, .gh-status.warn { background: #fff4d6; color: #6b4a00; }
+        .gh-state.err, .gh-status.err { background: #fdecea; color: #7a1a12; }
 </style>
 </head>
 <body>
@@ -544,6 +561,7 @@
             </div>
 
             <!-- ===== LISTE DES PRODUITS ===== -->
+            <div id="ghStatus" class="gh-status" hidden></div>
             <div class="admin-pane" id="adminPaneList">
                 <div class="adm-toolbar">
                     <input type="text" id="adminSearch" placeholder="Rechercher un produit..." oninput="renderAdminList()">
@@ -626,7 +644,7 @@
 
             <!-- ===== PROMOTIONS ===== -->
             <div class="admin-pane" id="adminPanePromo" hidden>
-                <div class="pf-help">Créez ici vos promotions. Elles s'affichent <b>toutes seules chez les clients à la date de début</b> et disparaissent <b>après la date de fin</b>. Une fois enregistrées, publiez-les (onglet 🚀 Publier) pour que vos clients les voient.</div>
+                <div class="pf-help">Créez ici vos promotions. Elles s'affichent <b>toutes seules chez les clients à la date de début</b> et disparaissent <b>après la date de fin</b>. Une fois enregistrées, elles sont publiées automatiquement si la publication automatique est activée (onglet 🚀 Publier).</div>
                 <div id="promoList"></div>
                 <button class="btn-add" style="width:100%; margin-top: 10px; padding: 12px;" onclick="editPromo(null)"><i class="fas fa-plus"></i> Nouvelle promotion</button>
                 <div class="promo-form" id="promoForm" hidden>
@@ -660,22 +678,41 @@
 
             <!-- ===== PUBLIER ===== -->
             <div class="admin-pane" id="adminPanePublish" hidden>
-                <div style="background:#fffaf0; border:1px solid #f0e3b6; border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; font-size: 0.86rem;">
-                    <strong>Important :</strong> vos modifications (photos, prix, produits…) sont enregistrées <u>sur cet appareil uniquement</u>. Pour que vos clients les voient aussi, publiez-les en suivant les étapes ci-dessous.
+                <div class="gh-box">
+                    <h4>⚡ Publication automatique</h4>
+                    <p class="gh-lead">Quand c'est activé, chaque modification enregistrée (produits, photos, prix, promotions) est envoyée toute seule sur le site : vos clients la voient en environ 1 minute.</p>
+                    <div id="ghState" class="gh-state"></div>
+                    <details id="ghDetails">
+                        <summary>⚙️ Réglages de connexion (une seule fois)</summary>
+                        <div class="pf-g"><label for="ghOwner">Nom d'utilisateur GitHub</label><input type="text" id="ghOwner" autocapitalize="off" autocomplete="off" placeholder="ex : monnom"></div>
+                        <div class="pf-g"><label for="ghRepo">Nom du dépôt</label><input type="text" id="ghRepo" autocapitalize="off" autocomplete="off" placeholder="ex : longrich"></div>
+                        <div class="pf-row pf-g">
+                            <div><label for="ghBranch">Branche</label><input type="text" id="ghBranch" value="main" autocapitalize="off"></div>
+                            <div><label for="ghPath">Fichier du site</label><input type="text" id="ghPath" value="index.html" autocapitalize="off"></div>
+                        </div>
+                        <div class="pf-g"><label for="ghToken">Jeton GitHub</label><input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_..."><small>Le jeton reste uniquement sur cet appareil.</small></div>
+                        <label class="pf-check pf-g"><input type="checkbox" id="ghAuto" checked> Publier automatiquement à chaque enregistrement</label>
+                        <div class="form-buttons">
+                            <button type="button" class="btn-add" onclick="testGh()"><i class="fas fa-check"></i> Enregistrer et tester</button>
+                        </div>
+                        <button class="btn-export danger" onclick="ghForget()"><i class="fas fa-times"></i> Effacer le jeton de cet appareil</button>
+                    </details>
+                    <button class="btn-add" style="width:100%; padding: 12px; margin-top: 12px;" onclick="publishNow(false)"><i class="fas fa-paper-plane"></i> Publier maintenant</button>
+                    <p class="gh-warn">Modifiez toujours depuis <b>un seul appareil à la fois</b>. Si le site a été changé ailleurs, une alerte vous le dira avant d'écraser.</p>
                 </div>
-                <div class="pub-step"><b>1</b><div>Cliquez sur <strong>« Télécharger le fichier mis à jour »</strong>. Vous obtenez la boutique complète avec toutes vos photos et modifications.</div></div>
-                <div class="pub-step"><b>2</b><div>Remplacez l'ancien fichier de la boutique par celui-ci sur votre hébergement (ou renvoyez-le à vos clients).</div></div>
-                <div class="pub-step"><b>3</b><div>Si le téléchargement ne marche pas sur votre téléphone, utilisez <strong>« Copier la liste »</strong> et collez-la à la place du bloc <code>let products = [ ... ];</code> dans le fichier.</div></div>
 
-                <button class="btn-add" style="width:100%; padding: 12px;" onclick="downloadUpdatedFile()"><i class="fas fa-download"></i> Télécharger le fichier mis à jour</button>
-                <button class="btn-export" onclick="exportProducts()"><i class="fas fa-copy"></i> Copier la liste des produits</button>
-                <button class="btn-export" onclick="exportPromos()"><i class="fas fa-copy"></i> Copier la liste des promotions</button>
+                <details class="gh-box">
+                    <summary>🛟 Solution de secours (sans connexion GitHub)</summary>
+                    <p style="font-size:.85rem; margin: 8px 0;">Téléchargez le fichier mis à jour puis envoyez-le sur GitHub à la place de l'ancien <b>index.html</b> (Add file, Upload files). Les photos ajoutées sont incluses dans le fichier.</p>
+                    <button class="btn-add" style="width:100%; padding: 12px;" onclick="downloadUpdatedFile()"><i class="fas fa-download"></i> Télécharger le fichier mis à jour</button>
+                    <button class="btn-export" onclick="exportProducts()"><i class="fas fa-copy"></i> Copier la liste des produits</button>
+                    <button class="btn-export" onclick="exportPromos()"><i class="fas fa-copy"></i> Copier la liste des promotions</button>
+                </details>
 
                 <div style="margin-top: 22px; font-size: 0.85rem;">
                     <strong>Espace utilisé par vos photos importées</strong>
                     <div class="store-bar"><span id="storeBarFill" style="width:0%"></span></div>
                     <small id="storeText" style="color: var(--text-muted);"></small>
-                    <p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 6px;">Pour garder la boutique rapide, les photos importées sont réduites automatiquement. Les liens de photos ne prennent presque pas de place.</p>
                 </div>
                 <button class="btn-export danger" onclick="resetLocalChanges()"><i class="fas fa-rotate-left"></i> Annuler toutes mes modifications sur cet appareil</button>
             </div>
@@ -1061,6 +1098,7 @@
     }
 ];
         /*PROMOS_END*/
+        const DATA_LOADED_HASH = dataHash({ products: products, promotions: promotions });
 
         let currentMainTab = 'non-partenaire';
         let currentSubCat = 'all';
@@ -1214,7 +1252,7 @@
 
         // ---------- Espace gérant : promotions ----------
         let pfId = null;
-        const persistPromos = () => storageSet('longrich_v3_promos', promotions);
+        const persistPromos = () => { const ok = storageSet('longrich_v3_promos', promotions); scheduleAutoPublish(); return ok; };
         function renderPromoAdmin() {
             const box = $id('promoList');
             const lab = { live: '🟢 En cours', soon: '🟡 À venir', ended: '⚪ Terminée', off: '⚫ Désactivée' };
@@ -1269,6 +1307,146 @@
             const done = () => alert('Liste des promotions copiée.');
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => prompt('Copiez ce texte :', text));
             else prompt('Copiez ce texte :', text);
+        }
+
+        // ============================================================
+        // PUBLICATION AUTOMATIQUE : espace gérant -> GitHub -> Vercel
+        // Un seul envoi : index.html mis à jour + nouvelles photos (dossier images/).
+        // ============================================================
+        const GH_KEY = 'longrich_v3_gh', GH_LAST_KEY = 'longrich_v3_gh_last';
+        let ghTimer = null, ghBusy = false, ghDirty = false;
+        function dataHash(o) { const s = JSON.stringify(o); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h; }
+        const ghCfg = () => { const c = safeStorageGet(GH_KEY); return (c && c.owner && c.repo && c.token) ? c : null; };
+        const ghPath = c => (String(c.path || 'index.html').replace(/^\/+/, '')) || 'index.html';
+        const ghBase = c => { const p = ghPath(c); return p.indexOf('/') >= 0 ? p.slice(0, p.lastIndexOf('/') + 1) : ''; };
+        function ghFetch(path, opts) {
+            const c = ghCfg();
+            return fetch('https://api.github.com/repos/' + c.owner + '/' + c.repo + path, Object.assign({}, opts, {
+                headers: Object.assign({ Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, (opts && opts.headers) || {})
+            }));
+        }
+        async function ghJson(path, opts) {
+            const r = await ghFetch(path, opts);
+            if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+            return r.json();
+        }
+        function ghExplain(e) {
+            const s = e && e.status;
+            if (s === 401) return 'Jeton refusé ou expiré : créez un nouveau jeton GitHub.';
+            if (s === 403) return 'Droits insuffisants : le jeton doit avoir « Contents : Read and write » sur ce dépôt.';
+            if (s === 404) return 'Dépôt, branche ou fichier introuvable : vérifiez le nom d\'utilisateur, le nom du dépôt, la branche et le chemin du fichier index.html.';
+            if (s === 409 || s === 422) return 'Un autre changement était en cours : réessayez dans un instant.';
+            if (s === 'format') return 'Le fichier index.html du dépôt n\'a pas le format attendu (liste des produits introuvable).';
+            if (e instanceof TypeError) return 'Pas de connexion internet.';
+            return 'Erreur : ' + ((e && e.message) || 'inconnue');
+        }
+        function setGhStatus(msg, kind) {
+            const el = $id('ghStatus'); if (el) { el.hidden = !msg; el.textContent = msg || ''; el.className = 'gh-status ' + (kind || ''); }
+            const st = $id('ghState'); if (st) { st.textContent = msg || ''; st.className = 'gh-state ' + (kind || ''); }
+        }
+        function loadGhForm() {
+            const c = safeStorageGet(GH_KEY) || {};
+            $id('ghOwner').value = c.owner || ''; $id('ghRepo').value = c.repo || ''; $id('ghBranch').value = c.branch || 'main';
+            $id('ghPath').value = c.path || 'index.html'; $id('ghAuto').checked = c.auto !== false;
+            $id('ghToken').value = ''; $id('ghToken').placeholder = c.token ? '•••••••• (enregistré sur cet appareil)' : 'github_pat_...';
+            $id('ghDetails').open = !ghCfg();
+            if (!$id('ghState').textContent) setGhStatus(ghCfg() ? (c.auto !== false ? '🟢 Publication automatique activée.' : '⚪ Publication automatique désactivée (utilisez « Publier maintenant »).') : '⚠️ Pas encore configurée : vos modifications restent sur cet appareil.', ghCfg() ? 'ok' : 'warn');
+        }
+        function saveGhCfg() {
+            const old = safeStorageGet(GH_KEY) || {};
+            const c = { owner: $id('ghOwner').value.trim(), repo: $id('ghRepo').value.trim().replace(/\.git$/, ''), branch: $id('ghBranch').value.trim() || 'main', path: $id('ghPath').value.trim() || 'index.html', token: $id('ghToken').value.trim() || old.token || '', auto: $id('ghAuto').checked };
+            if (!c.owner || !c.repo || !c.token) { alert('Remplissez le nom d\'utilisateur, le nom du dépôt et le jeton GitHub.'); return false; }
+            storageSet(GH_KEY, c); $id('ghState').textContent = ''; loadGhForm();
+            setGhStatus(c.auto ? '🟢 Réglages enregistrés. Publication automatique activée.' : '⚪ Réglages enregistrés (publication manuelle).', 'ok');
+            return true;
+        }
+        async function testGh() {
+            if (!saveGhCfg()) return;
+            const c = ghCfg(); setGhStatus('⏳ Test de la connexion…', '');
+            try {
+                const repo = await ghJson('');
+                if (repo.permissions && repo.permissions.push === false) throw { status: 403 };
+                await ghJson('/git/ref/heads/' + encodeURIComponent(c.branch));
+                const t = await ghGetText(c);
+                if (!parseBlock(t, 'PRODUCTS', 'products')) throw { status: 'format' };
+                setGhStatus('✔ Connexion réussie : ' + repo.full_name + ' (branche ' + c.branch + '). Vous pouvez publier.', 'ok');
+            } catch (e) { setGhStatus('⚠️ ' + ghExplain(e), 'err'); }
+        }
+        function ghForget() {
+            if (!confirm('Effacer le jeton et les réglages de cet appareil ? La publication automatique sera arrêtée ici.')) return;
+            try { localStorage.removeItem(GH_KEY); } catch (e) {}
+            $id('ghState').textContent = ''; loadGhForm();
+        }
+        async function ghGetText(c) {
+            const r = await ghFetch('/contents/' + ghPath(c).split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(c.branch), { headers: { Accept: 'application/vnd.github.raw+json' } });
+            if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+            return r.text();
+        }
+        // lit / remplace la liste des produits ou des promotions dans le fichier index.html
+        function parseBlock(html, name, varName) {
+            const M1 = '/*' + name + '_START*/', M2 = '/*' + name + '_END*/', a = html.indexOf(M1), b = html.indexOf(M2);
+            if (a < 0 || b < a) return null;
+            try { return JSON.parse(html.slice(a + M1.length, b).trim().replace(/^let \w+ = /, '').replace(/;\s*$/, '')); } catch (e) { return null; }
+        }
+        function replaceBlock(html, name, varName, arr) {
+            const M1 = '/*' + name + '_START*/', M2 = '/*' + name + '_END*/', a = html.indexOf(M1), b = html.indexOf(M2);
+            if (a < 0 || b < a) return html;
+            return html.slice(0, a + M1.length) + '\n        let ' + varName + ' = ' + JSON.stringify(arr, null, 4) + ';\n        ' + html.slice(b);
+        }
+        async function ghCommit(files, message, c) {
+            const br = encodeURIComponent(c.branch);
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const head = (await ghJson('/git/ref/heads/' + br)).object.sha;
+                const commit = await ghJson('/git/commits/' + head);
+                const entries = [];
+                for (const f of files) {
+                    const b = await ghJson('/git/blobs', { method: 'POST', body: JSON.stringify({ content: f.content, encoding: f.encoding }) });
+                    entries.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha });
+                }
+                const tree = await ghJson('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: commit.tree.sha, tree: entries }) });
+                const nc = await ghJson('/git/commits', { method: 'POST', body: JSON.stringify({ message: message, tree: tree.sha, parents: [head] }) });
+                try { await ghJson('/git/refs/heads/' + br, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) }); return nc.sha; }
+                catch (e) { if (e.status === 422 && attempt < 2) continue; throw e; }
+            }
+        }
+        function scheduleAutoPublish() {
+            const c = ghCfg();
+            if (!c) { setGhStatus('⚠️ Enregistré sur cet appareil seulement. Pour que les clients le voient, configurez la publication (onglet 🚀 Publier).', 'warn'); return; }
+            if (c.auto === false) { setGhStatus('⚪ Enregistré sur cet appareil. Publiez avec « Publier maintenant » (onglet 🚀 Publier).', 'warn'); return; }
+            ghDirty = true; clearTimeout(ghTimer);
+            setGhStatus('⏳ Modification enregistrée, publication dans quelques secondes…', '');
+            ghTimer = setTimeout(() => publishNow(true), 5000);
+        }
+        async function publishNow(auto) {
+            const c = ghCfg();
+            if (!c) { $id('ghDetails').open = true; alert('Configurez d\'abord la connexion GitHub (réglages ci-dessus).'); return; }
+            if (ghBusy) { ghDirty = true; return; }
+            ghBusy = true; ghDirty = false; clearTimeout(ghTimer);
+            setGhStatus('⏳ Publication en cours…', '');
+            try {
+                const snap = JSON.parse(JSON.stringify(products)), promos = JSON.parse(JSON.stringify(promotions));
+                const files = [], moved = {}, base = ghBase(c);
+                snap.forEach(p => {
+                    const m = typeof p.img === 'string' && p.img.match(/^data:image\/(\w+);base64,([\s\S]+)$/);
+                    if (m) { const name = 'images/p' + p.id + '-' + Date.now().toString(36) + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]); files.push({ path: base + name, content: m[2], encoding: 'base64' }); moved[p.id] = './' + name; p.img = './' + name; }
+                });
+                const remote = await ghGetText(c);
+                const rp = parseBlock(remote, 'PRODUCTS', 'products');
+                if (!rp) throw { status: 'format' };
+                const rh = dataHash({ products: rp, promotions: parseBlock(remote, 'PROMOS', 'promotions') || [] }), last = safeStorageGet(GH_LAST_KEY);
+                if (rh !== DATA_LOADED_HASH && rh !== last) {
+                    if (!confirm('Le site a été modifié depuis un autre appareil (ou une autre version) depuis votre dernière publication.\n\nSi vous continuez, vos modifications REMPLACERONT celles qui sont en ligne.\n\nContinuer ?')) { setGhStatus('⏸ Publication annulée : rechargez la page pour récupérer la version en ligne.', 'warn'); return; }
+                }
+                let html = replaceBlock(remote, 'PRODUCTS', 'products', snap);
+                html = replaceBlock(html, 'PROMOS', 'promotions', promos);
+                files.push({ path: ghPath(c), content: html, encoding: 'utf-8' });
+                await ghCommit(files, 'Mise à jour de la boutique (espace gérant)', c);
+                safeStorageSet(GH_LAST_KEY, dataHash({ products: snap, promotions: promos }));
+                Object.keys(moved).forEach(id => { const p = products.find(x => String(x.id) === String(id)); if (p && typeof p.img === 'string' && p.img.startsWith('data:')) p.img = moved[id]; });
+                persistAll(true); displayProducts();
+                const t = new Date(); setGhStatus('✔ Publié à ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' : visible chez les clients dans environ 1 minute.', 'ok');
+            } catch (e) { setGhStatus('⚠️ Publication impossible : ' + ghExplain(e), 'err'); }
+            finally { ghBusy = false; if (ghDirty) scheduleAutoPublish(); }
         }
 
         function escHtml(v) {
@@ -1456,7 +1634,7 @@
         const $id = id => document.getElementById(id);
         let editingId = null, formImg = '', previewTok = 0, toastTimer = null;
 
-        function persistAll() {
+        function persistAll(skipPublish) {
             const extras = products.filter(p => !BASE_IDS.has(p.id));
             const overrides = {};
             products.forEach(p => {
@@ -1473,6 +1651,7 @@
                 storageSet('longrich_v3_deleted', deleted),
                 storageSet('longrich_v3_availability', av)
             ].every(Boolean);
+            if (!skipPublish) scheduleAutoPublish();
             if (!ok) alert("⚠️ L'espace de stockage de ce navigateur est plein ou bloqué : vos dernières modifications ne seront pas conservées.\n\nUtilisez des liens de photos plutôt que des photos importées, ou supprimez quelques photos importées.");
             return ok;
         }
@@ -1491,7 +1670,8 @@
             });
             if (name === 'list') { editingId = null; renderAdminList(); }
             if (name === 'promo') renderPromoAdmin();
-            if (name === 'publish') renderPublishInfo();
+            $id('ghStatus').style.display = (name === 'publish') ? 'none' : '';
+            if (name === 'publish') { renderPublishInfo(); loadGhForm(); }
             $id('tabBtnForm').textContent = (name === 'form' && editingId != null) ? '✏️ Modifier' : '➕ Ajouter';
         }
 
